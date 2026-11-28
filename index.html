@@ -42,6 +42,8 @@
       <li><b>PVC</b>: 심실 조기수축이 하나라도 있음 (넓은 QRS, 조기 출현, 보상성 휴지기).</li>
       <li><b>PAC</b>: 심방(상심실성) 조기수축이 하나라도 있음 (조기 출현, 정상과 비슷한 QRS). AF 중에는 고르지 않습니다.</li>
       <li>확신이 없으면 가장 가능성 높은 답을 고르고 <b>애매함</b>을 함께 표시하세요.</li>
+      <li><b>근거 표시</b>: 판정에 실제로 본 부분을 그림 위에서 끌어 칠하고(P파·QRS·T파·RR·잡음), 근거 항목을 체크하세요.
+          정상 창은 칠하지 않아도 됩니다. 이 표시는 AI 모델이 본 곳과 비교하는 데 쓰입니다.</li>
     </ul>
   </details>
 </section>
@@ -52,7 +54,17 @@
     <div class="progress"><div id="prog"></div></div>
     <span id="mode"></span>
   </div>
-  <div class="strip"><img id="img" alt="ECG"></div>
+  <div class="brush">
+    <span>근거 구간 칠하기 (그림 위를 끌기):</span>
+    <button data-b="p" class="br p on">P파</button>
+    <button data-b="qrs" class="br qrs">QRS</button>
+    <button data-b="t" class="br t">T파</button>
+    <button data-b="rr" class="br rr">RR 간격·리듬</button>
+    <button data-b="noise" class="br noise">잡음</button>
+    <button id="clear-spans" class="soft">구간 모두 지우기</button>
+    <span class="hint">칠한 구간을 클릭하면 지워집니다.</span>
+  </div>
+  <div class="strip"><div id="wrap" class="wrap"><img id="img" alt="ECG" draggable="false"><div id="spans"></div></div></div>
   <div class="labels">
     <button data-k="normal" class="lab">정상 <kbd>0</kbd></button>
     <button data-k="noise" class="lab">잡음 <kbd>1</kbd></button>
@@ -62,6 +74,17 @@
     <button data-k="uncertain" class="lab soft">애매함 <kbd>U</kbd></button>
     <input id="comment" placeholder="메모 (선택)">
   </div>
+  <div class="evidence">
+    <span>판단 근거 (해당하는 것 모두):</span>
+    <label><input type="checkbox" data-e="irregular_rr">불규칙한 RR</label>
+    <label><input type="checkbox" data-e="absent_p">P파 소실·f파</label>
+    <label><input type="checkbox" data-e="abnormal_p">모양이 다른 P파</label>
+    <label><input type="checkbox" data-e="wide_qrs">넓은·기이한 QRS</label>
+    <label><input type="checkbox" data-e="premature">조기 출현</label>
+    <label><input type="checkbox" data-e="comp_pause">보상성 휴지기</label>
+    <label><input type="checkbox" data-e="baseline_noise">기저선 잡음·전기소작</label>
+    <label><input type="checkbox" data-e="lead_off">유도 탈락·평탄</label>
+  </div>
   <div id="answer" class="answer hidden"></div>
   <div class="nav">
     <button id="prev">← 이전</button>
@@ -69,7 +92,7 @@
     <button id="save" class="primary">판독지 저장 (CSV)</button>
     <button id="home">처음으로</button>
   </div>
-  <p class="hint">진행 상황은 이 브라우저에 자동 저장됩니다. 다 끝나면 <b>판독지 저장</b>을 눌러 내려받은 <code>labels_r1.csv</code>(또는 r2)를 판독 패키지 폴더에 넣어 주세요.</p>
+  <p class="hint">연습 판독도 [판독지 저장]으로 내려받을 수 있습니다(공개 데이터). 진행 상황은 이 브라우저에 자동 저장됩니다. 다 끝나면 <b>판독지 저장</b>을 눌러 내려받은 <code>labels_r1.csv</code>(또는 r2)를 판독 패키지 폴더에 넣어 주세요.</p>
 </section>
 
 <section id="summary" class="card hidden"></section>

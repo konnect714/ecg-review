@@ -31,3 +31,13 @@ table { border-collapse: collapse; margin-top: 8px; }
 td, th { border: 1px solid #e3e6eb; padding: 6px 10px; text-align: center; }
 footer { color: #889; font-size: 12px; text-align: center; padding: 16px; }
 details { margin-top: 8px; }
+
+.brush, .evidence { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; font-size: 14px; }
+.evidence label { margin-right: 6px; }
+.br { padding: 4px 10px; }
+.br.on { outline: 2px solid #1d2330; font-weight: bold; }
+.wrap { position: relative; min-width: 1100px; cursor: crosshair; user-select: none; }
+#spans { position: absolute; inset: 0; pointer-events: none; }
+.span { position: absolute; top: 4%; bottom: 14%; opacity: 0.35; pointer-events: auto; cursor: pointer; border-radius: 3px; }
+.p { background: #ffd34d; } .qrs { background: #ff6b6b; } .t { background: #74c0fc; } .rr { background: #b197fc; } .noise { background: #adb5bd; }
+.span.p, .span.qrs, .span.t, .span.rr, .span.noise { border: 1px solid rgba(0,0,0,.25); }
