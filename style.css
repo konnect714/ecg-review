@@ -38,6 +38,11 @@ details { margin-top: 8px; }
 .br.on { outline: 2px solid #1d2330; font-weight: bold; }
 .wrap { position: relative; min-width: 1100px; cursor: crosshair; user-select: none; }
 #spans { position: absolute; inset: 0; pointer-events: none; }
-.span { position: absolute; top: 4%; bottom: 14%; opacity: 0.35; pointer-events: auto; cursor: pointer; border-radius: 3px; }
+.span { position: absolute; top: 4%; bottom: 14%; opacity: 0.35; pointer-events: none; border-radius: 3px; }
 .p { background: #ffd34d; } .qrs { background: #ff6b6b; } .t { background: #74c0fc; } .rr { background: #b197fc; } .noise { background: #adb5bd; }
 .span.p, .span.qrs, .span.t, .span.rr, .span.noise { border: 1px solid rgba(0,0,0,.25); }
+
+.how { color: #444; }
+.sep { width: 12px; }
+.ghost { position: absolute; top: 4%; bottom: 14%; border: 2px dashed #333; background: rgba(0,0,0,.06); pointer-events: none; border-radius: 3px; }
+.ghost span { position: absolute; top: 2px; left: 2px; font-size: 12px; background: #333; color: #fff; padding: 0 4px; border-radius: 3px; white-space: nowrap; }

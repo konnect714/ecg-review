@@ -42,7 +42,8 @@
       <li><b>PVC</b>: 심실 조기수축이 하나라도 있음 (넓은 QRS, 조기 출현, 보상성 휴지기).</li>
       <li><b>PAC</b>: 심방(상심실성) 조기수축이 하나라도 있음 (조기 출현, 정상과 비슷한 QRS). AF 중에는 고르지 않습니다.</li>
       <li>확신이 없으면 가장 가능성 높은 답을 고르고 <b>애매함</b>을 함께 표시하세요.</li>
-      <li><b>근거 표시</b>: 판정에 실제로 본 부분을 그림 위에서 끌어 칠하고(P파·QRS·T파·RR·잡음), 근거 항목을 체크하세요.
+      <li><b>근거 표시</b>: 판정에 실제로 본 곳을 <b>클릭</b>하세요. QRS를 누르면 그 QRS, 바로 앞은 P파, 뒤는 T파, 박동 사이는 RR 간격이 자동으로 칠해집니다.
+          AF처럼 띠 전체를 봤으면 [전체 리듬], 잡음은 끌어서 칠하거나 [전체 잡음]. 근거 항목도 체크하세요.
           정상 창은 칠하지 않아도 됩니다. 이 표시는 AI 모델이 본 곳과 비교하는 데 쓰입니다.</li>
     </ul>
   </details>
@@ -55,14 +56,20 @@
     <span id="mode"></span>
   </div>
   <div class="brush">
-    <span>근거 구간 칠하기 (그림 위를 끌기):</span>
-    <button data-b="p" class="br p on">P파</button>
+    <span class="how"><b>클릭</b> = 자동 (QRS 위 → QRS, 바로 앞 → P파, 바로 뒤 → T파, 박동 사이 → RR 간격) · 같은 곳 다시 클릭 = 지움 · <b>오른쪽 클릭</b> = 그 자리 구간 지우기</span>
+  </div>
+  <div class="brush">
+    <span><b>끌기</b> 색:</span>
+    <button data-b="noise" class="br noise on">잡음</button>
+    <button data-b="p" class="br p">P파</button>
     <button data-b="qrs" class="br qrs">QRS</button>
     <button data-b="t" class="br t">T파</button>
-    <button data-b="rr" class="br rr">RR 간격·리듬</button>
-    <button data-b="noise" class="br noise">잡음</button>
-    <button id="clear-spans" class="soft">구간 모두 지우기</button>
-    <span class="hint">칠한 구간을 클릭하면 지워집니다.</span>
+    <button data-b="rr" class="br rr">RR·리듬</button>
+    <span class="sep"></span>
+    <button id="all-rr" class="br rr">전체 리듬 (R)</button>
+    <button id="all-noise" class="br noise">전체 잡음 (N)</button>
+    <button id="undo-span" class="soft">되돌리기 (Z)</button>
+    <button id="clear-spans" class="soft">모두 지우기</button>
   </div>
   <div class="strip"><div id="wrap" class="wrap"><img id="img" alt="ECG" draggable="false"><div id="spans"></div></div></div>
   <div class="labels">

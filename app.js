@@ -8,15 +8,15 @@
   const EVID = ["irregular_rr", "absent_p", "abnormal_p", "wide_qrs", "premature", "comp_pause", "baseline_noise", "lead_off"];
   const $ = (id) => document.getElementById(id);
   let S = null; // {mode, pkg, ids, src, truth?, i, lab, axes:[x0,x1], win}
-  let brush = "p";
+  let brush = "noise";
 
   const key = () => `ecgrev:${S.mode}:${S.pkg}:${$("reader").value}`;
   const emptyLab = () => ({ noise: 0, af: 0, pvc: 0, pac: 0, uncertain: 0, comment: "", done: 0, ev: [], spans: [] });
   const persist = () => localStorage.setItem(key(), JSON.stringify({ i: S.i, lab: S.lab }));
   const cur = () => S.lab[S.ids[S.i]];
 
-  function begin(mode, pkg, ids, src, truth, axes, win) {
-    S = { mode, pkg, ids, src, truth, i: 0, lab: {}, axes: axes || [0.0139, 0.983], win: win || 10 };
+  function begin(mode, pkg, ids, src, truth, axes, win, beats) {
+    S = { mode, pkg, ids, src, truth, i: 0, lab: {}, axes: axes || [0.0139, 0.983], win: win || 10, beats: beats || {} };
     const saved = localStorage.getItem(key());
     if (saved) {
       const o = JSON.parse(saved);
@@ -28,49 +28,101 @@
     show();
   }
 
-  // ---- 근거 구간 (초 단위 ↔ 화면 픽셀)
+  // ---- 근거 구간 (초 단위 ↔ 화면 픽셀). 클릭 = 박동 위치로 자동 구간, 끌기 = 고른 색으로 자유 구간
+  const LABEL = { p: "P파", qrs: "QRS", t: "T파", rr: "RR 간격", noise: "잡음" };
   function secAt(clientX) {
     const r = $("img").getBoundingClientRect();
     const f = (clientX - r.left) / r.width;
     const s = ((f - S.axes[0]) / (S.axes[1] - S.axes[0])) * S.win;
     return Math.max(0, Math.min(S.win, s));
   }
+  const pct = (t) => 100 * (S.axes[0] + (t / S.win) * (S.axes[1] - S.axes[0]));
+  function place(el, t0, t1) { el.style.left = pct(t0) + "%"; el.style.width = (pct(t1) - pct(t0)) + "%"; }
+  function autoSpan(t) {
+    const B = (S.beats[S.ids[S.i]] || []).slice().sort((x, y) => x - y);
+    if (!B.length) return null;
+    let i = 0;
+    B.forEach((r, k) => { if (Math.abs(t - r) < Math.abs(t - B[i])) i = k; });
+    const R = B[i], dt = t - R, w = S.win, c = (x) => Math.max(0, Math.min(w, x));
+    if (Math.abs(dt) <= 0.07) return { type: "qrs", t0: c(R - 0.06), t1: c(R + 0.06) };
+    if (dt < -0.07 && dt >= -0.28) return { type: "p", t0: c(R - 0.25), t1: c(R - 0.08) };
+    if (dt > 0.07 && dt <= 0.45) return { type: "t", t0: c(R + 0.10), t1: c(R + 0.40) };
+    const prev = B.filter((r) => r <= t).pop(), next = B.find((r) => r > t);
+    if (prev === undefined || next === undefined) return null;
+    return { type: "rr", t0: prev, t1: next };
+  }
+  const overlap = (a, b) => Math.max(0, Math.min(a.t1, b.t1) - Math.max(a.t0, b.t0)) / Math.max(1e-6, Math.min(a.t1 - a.t0, b.t1 - b.t0));
+  function toggleSpan(sp) {
+    const full = (x) => x.t0 <= 0.01 && x.t1 >= S.win - 0.01;
+    const L = cur(), k = L.spans.findIndex((x) => x.type === sp.type && !full(x) && overlap(x, sp) > 0.5);
+    if (k >= 0) L.spans.splice(k, 1);
+    else L.spans.push({ type: sp.type, t0: +sp.t0.toFixed(3), t1: +sp.t1.toFixed(3) });
+    persist(); drawSpans();
+  }
   function drawSpans() {
     const box = $("spans"); box.innerHTML = "";
-    const L = cur(), a = S.axes, w = S.win;
-    L.spans.forEach((sp, k) => {
+    cur().spans.forEach((sp, k) => {
       const d = document.createElement("div");
-      d.className = "span " + sp.type;
-      d.style.left = (100 * (a[0] + (sp.t0 / w) * (a[1] - a[0]))) + "%";
-      d.style.width = (100 * ((sp.t1 - sp.t0) / w) * (a[1] - a[0])) + "%";
-      d.title = `${sp.type} ${sp.t0.toFixed(2)}–${sp.t1.toFixed(2)}초 (클릭하면 지움)`;
-      d.onclick = (e) => { e.stopPropagation(); L.spans.splice(k, 1); persist(); drawSpans(); };
+      d.className = "span " + sp.type; place(d, sp.t0, sp.t1);
       box.appendChild(d);
     });
+    const g = document.createElement("div"); g.id = "ghost"; g.className = "ghost hidden"; g.appendChild(document.createElement("span"));
+    box.appendChild(g);
   }
-  let drag = null;
+  function ghost(sp) {
+    const g = $("ghost"); if (!g) return;
+    if (!sp) { g.classList.add("hidden"); return; }
+    g.classList.remove("hidden"); place(g, sp.t0, sp.t1);
+    g.firstChild.textContent = LABEL[sp.type] + (sp.type === "rr" ? ` ${(sp.t1 - sp.t0).toFixed(2)}초` : "");
+  }
+  let press = null;
   $("wrap").addEventListener("mousedown", (e) => {
-    if (!S || e.button !== 0 || e.target.classList.contains("span")) return;
-    drag = { t0: secAt(e.clientX), el: document.createElement("div") };
-    drag.el.className = "span " + brush; $("spans").appendChild(drag.el);
+    if (!S || e.button !== 0) return;
+    press = { x: e.clientX, t0: secAt(e.clientX), el: null }; e.preventDefault();
+  });
+  $("wrap").addEventListener("mouseleave", () => ghost(null));
+  $("wrap").addEventListener("contextmenu", (e) => {  // 오른쪽 클릭 = 그 자리의 가장 짧은 구간 지우기
     e.preventDefault();
+    const t = secAt(e.clientX), L = cur();
+    let best = -1;
+    L.spans.forEach((x, k) => { if (x.t0 <= t && t <= x.t1 && (best < 0 || x.t1 - x.t0 < L.spans[best].t1 - L.spans[best].t0)) best = k; });
+    if (best >= 0) { L.spans.splice(best, 1); persist(); drawSpans(); }
   });
   window.addEventListener("mousemove", (e) => {
-    if (!drag) return;
-    const a = S.axes, w = S.win, t1 = secAt(e.clientX), lo = Math.min(drag.t0, t1), hi = Math.max(drag.t0, t1);
-    drag.el.style.left = (100 * (a[0] + (lo / w) * (a[1] - a[0]))) + "%";
-    drag.el.style.width = (100 * ((hi - lo) / w) * (a[1] - a[0])) + "%";
+    if (!S || $("work").classList.contains("hidden")) return;
+    if (!press) {
+      const r = $("img").getBoundingClientRect();
+      ghost(e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom ? autoSpan(secAt(e.clientX)) : null);
+      return;
+    }
+    if (!press.el && Math.abs(e.clientX - press.x) > 4) {
+      press.el = document.createElement("div"); press.el.className = "span " + brush; $("spans").appendChild(press.el); ghost(null);
+    }
+    if (press.el) { const t1 = secAt(e.clientX); place(press.el, Math.min(press.t0, t1), Math.max(press.t0, t1)); }
   });
   window.addEventListener("mouseup", (e) => {
-    if (!drag) return;
-    const t1 = secAt(e.clientX), lo = Math.min(drag.t0, t1), hi = Math.max(drag.t0, t1);
-    drag = null;
-    if (hi - lo >= 0.02) { cur().spans.push({ type: brush, t0: +lo.toFixed(3), t1: +hi.toFixed(3) }); persist(); }
-    drawSpans();
+    if (!press) return;
+    const p = press; press = null;
+    if (p.el) {
+      const t1 = secAt(e.clientX), lo = Math.min(p.t0, t1), hi = Math.max(p.t0, t1);
+      if (hi - lo >= 0.02) cur().spans.push({ type: brush, t0: +lo.toFixed(3), t1: +hi.toFixed(3) });
+      persist(); drawSpans();
+    } else {
+      const sp = autoSpan(p.t0);
+      if (sp) toggleSpan(sp);
+    }
   });
-  document.querySelectorAll(".br").forEach((b) => (b.onclick = () => {
-    brush = b.dataset.b; document.querySelectorAll(".br").forEach((x) => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".br[data-b]").forEach((b) => (b.onclick = () => {
+    brush = b.dataset.b; document.querySelectorAll(".br[data-b]").forEach((x) => x.classList.toggle("on", x === b));
   }));
+  function toggleFull(type) {  // 전체 구간끼리만 켜고 끔 (박동 단위 구간은 건드리지 않음)
+    const L = cur(), k = L.spans.findIndex((x) => x.type === type && x.t0 <= 0.01 && x.t1 >= S.win - 0.01);
+    if (k >= 0) L.spans.splice(k, 1); else L.spans.push({ type, t0: 0, t1: S.win });
+    persist(); drawSpans();
+  }
+  $("all-rr").onclick = () => toggleFull("rr");
+  $("all-noise").onclick = () => toggleFull("noise");
+  $("undo-span").onclick = () => { cur().spans.pop(); persist(); drawSpans(); };
   $("clear-spans").onclick = () => { cur().spans = []; persist(); drawSpans(); };
   document.querySelectorAll(".evidence input").forEach((c) => (c.onchange = () => {
     const L = cur(), e = c.dataset.e;
@@ -187,9 +239,9 @@
   $("btn-practice").onclick = () => {
     const P = window.PRACTICE;
     if (!P) { alert("연습 데이터를 불러오지 못했습니다."); return; }
-    const src = {}, truth = {};
-    P.items.forEach((it) => { src[it.id] = "practice/" + it.id + ".png"; truth[it.id] = it.y; });
-    begin("practice", P.version, P.items.map((x) => x.id), src, truth, P.axes, P.win_sec);
+    const src = {}, truth = {}, beats = {};
+    P.items.forEach((it) => { src[it.id] = "practice/" + it.id + ".png"; truth[it.id] = it.y; beats[it.id] = it.beats || []; });
+    begin("practice", P.version, P.items.map((x) => x.id), src, truth, P.axes, P.win_sec, beats);
   };
 
   // ---- 본 판독: 로컬 폴더
@@ -202,7 +254,7 @@
     files.forEach((f) => { const m = f.name.match(/^(R\d+)\.png$/); if (m) src[m[1]] = URL.createObjectURL(f); });
     const ids = M.items.filter((id) => src[id]);
     if (!ids.length) { alert("strips 폴더의 그림을 찾지 못했습니다."); return; }
-    begin("review", M.package, ids, src, null, M.axes, M.win_sec);
+    begin("review", M.package, ids, src, null, M.axes, M.win_sec, M.beats);
   };
 
   document.querySelectorAll(".lab").forEach((b) => (b.onclick = () => toggle(b.dataset.k)));
@@ -214,7 +266,9 @@
   document.addEventListener("keydown", (e) => {
     if (!S || $("work").classList.contains("hidden") || e.target.id === "comment") return;
     const map = { "0": "normal", "1": "noise", "2": "af", "3": "pvc", "4": "pac", u: "uncertain", U: "uncertain" };
+    const sk = { r: "all-rr", R: "all-rr", n: "all-noise", N: "all-noise", z: "undo-span", Z: "undo-span" };
     if (map[e.key]) { toggle(map[e.key]); e.preventDefault(); }
+    else if (sk[e.key]) { $(sk[e.key]).click(); e.preventDefault(); }
     else if (e.key === "Enter" || e.key === "ArrowRight") { next(); e.preventDefault(); }
     else if (e.key === "ArrowLeft") { $("prev").click(); e.preventDefault(); }
   });
