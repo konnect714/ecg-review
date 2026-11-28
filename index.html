@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 이 페이지는 어떤 서버와도 통신하지 않는다: 불러온 ECG와 판독 결과는 이 브라우저 밖으로 나가지 않는다 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>수술 중 ECG 판독</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>수술 중 ECG 판독</h1>
+  <span class="lock" title="이 페이지는 네트워크 통신이 차단되어 있습니다">🔒 오프라인 판독 — 데이터가 이 PC 밖으로 나가지 않습니다</span>
+</header>
+
+<section id="start" class="card">
+  <h2>시작</h2>
+  <label>판독자 번호
+    <select id="reader"><option value="r1">r1 (판독자 1)</option><option value="r2">r2 (판독자 2)</option></select>
+  </label>
+  <div class="choices">
+    <div class="choice">
+      <h3>① 연습 (공개 데이터)</h3>
+      <p>공개 VitalDB 수술 ECG에 마취과 전문의들이 붙인 정답과 비교하며 판독 기준을 맞춥니다.</p>
+      <button id="btn-practice">연습 시작</button>
+    </div>
+    <div class="choice">
+      <h3>② 본 판독 (원내 PC에서만)</h3>
+      <p>안내받은 원내 공유 폴더의 <b>판독 패키지 폴더</b>(manifest.json과 strips 폴더가 든 폴더)를 고르세요.
+         파일은 이 브라우저 안에서만 열리며 업로드되지 않습니다.</p>
+      <input type="file" id="pkg" webkitdirectory directory multiple>
+    </div>
+  </div>
+  <details>
+    <summary>판독 기준</summary>
+    <ul>
+      <li>10초 ECG(대개 Lead II)마다 해당하는 것을 <b>모두</b> 고릅니다. 아무것도 없으면 <b>정상</b>.</li>
+      <li><b>잡음</b>: 리듬 판독이 불가능할 정도의 잡음·유도 탈락·전기소작기 간섭. 잡음이면 다른 항목은 고르지 않습니다.</li>
+      <li><b>AF</b>: 심방세동/조동 (불규칙한 RR, P파 소실, f/F파)이 창의 절반 이상.</li>
+      <li><b>PVC</b>: 심실 조기수축이 하나라도 있음 (넓은 QRS, 조기 출현, 보상성 휴지기).</li>
+      <li><b>PAC</b>: 심방(상심실성) 조기수축이 하나라도 있음 (조기 출현, 정상과 비슷한 QRS). AF 중에는 고르지 않습니다.</li>
+      <li>확신이 없으면 가장 가능성 높은 답을 고르고 <b>애매함</b>을 함께 표시하세요.</li>
+    </ul>
+  </details>
+</section>
+
+<section id="work" class="card hidden">
+  <div class="bar">
+    <span id="pos"></span>
+    <div class="progress"><div id="prog"></div></div>
+    <span id="mode"></span>
+  </div>
+  <div class="strip"><img id="img" alt="ECG"></div>
+  <div class="labels">
+    <button data-k="normal" class="lab">정상 <kbd>0</kbd></button>
+    <button data-k="noise" class="lab">잡음 <kbd>1</kbd></button>
+    <button data-k="af" class="lab">AF <kbd>2</kbd></button>
+    <button data-k="pvc" class="lab">PVC <kbd>3</kbd></button>
+    <button data-k="pac" class="lab">PAC <kbd>4</kbd></button>
+    <button data-k="uncertain" class="lab soft">애매함 <kbd>U</kbd></button>
+    <input id="comment" placeholder="메모 (선택)">
+  </div>
+  <div id="answer" class="answer hidden"></div>
+  <div class="nav">
+    <button id="prev">← 이전</button>
+    <button id="next" class="primary">다음 → <kbd>Enter</kbd></button>
+    <button id="save" class="primary">판독지 저장 (CSV)</button>
+    <button id="home">처음으로</button>
+  </div>
+  <p class="hint">진행 상황은 이 브라우저에 자동 저장됩니다. 다 끝나면 <b>판독지 저장</b>을 눌러 내려받은 <code>labels_r1.csv</code>(또는 r2)를 판독 패키지 폴더에 넣어 주세요.</p>
+</section>
+
+<section id="summary" class="card hidden"></section>
+
+<footer>
+  연습 데이터: VitalDB Arrhythmia Database (Eun et al., PhysioNet 2026), VitalDB (Lee et al., Sci Data 2022).
+  이 도구는 연구용이며 진료 판단에 쓰지 않습니다.
+</footer>
+<script src="practice/data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
